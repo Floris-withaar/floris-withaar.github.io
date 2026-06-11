@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FW EQUITY — FLORIS WITHAAR TERMINAL</title>
+<style>
+  :root{
+    --bg:#070709;
+    --panel:#0d0d11;
+    --panel2:#101016;
+    --border:#23232c;
+    --border-hi:#3a3a48;
+    --amber:#ff9f0a;
+    --amber-dim:#b8730a;
+    --txt:#d8d8e0;
+    --txt-dim:#71717f;
+    --green:#2ee06a;
+    --red:#ff4d4d;
+    --blue:#4da3ff;
+    --mono:"SF Mono","Cascadia Code","JetBrains Mono",Consolas,"Roboto Mono",Menlo,monospace;
+  }
+  [data-theme="green"]{ --amber:#33ff66; --amber-dim:#1d9c41; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  html,body{background:var(--bg);color:var(--txt);font-family:var(--mono);font-size:13px}
+  ::selection{background:var(--amber);color:#000}
+
+  /* ---------- BOOT ---------- */
+  #boot{position:fixed;inset:0;background:#050506;z-index:100;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:opacity .6s}
+  #boot.done{opacity:0;pointer-events:none}
+  #bootInner{width:min(640px,90vw)}
+  #bootLines{white-space:pre-wrap;color:var(--amber);font-size:13px;line-height:1.8;min-height:260px}
+  #bootLines .ok{color:var(--green)}
+  #bootSkip{margin-top:24px;color:var(--txt-dim);font-size:11px;letter-spacing:.15em}
+  .cursor::after{content:"█";animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  /* ---------- HEADER ---------- */
+  header{display:flex;align-items:center;gap:16px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--panel);flex-wrap:wrap}
+  .logo{background:var(--amber);color:#000;font-weight:700;padding:2px 8px;letter-spacing:.08em}
+  .hname{font-weight:700;letter-spacing:.12em}
+  .hsub{color:var(--txt-dim);font-size:11px}
+  #livePrice{font-weight:700;font-size:15px;transition:color .3s}
+  #livePrice.up{color:var(--green)} #livePrice.down{color:var(--red)}
+  #liveDelta{font-size:11px}
+  .up{color:var(--green)} .dn{color:var(--red)}
+  .hspacer{flex:1}
+  #clock{color:var(--txt-dim);font-size:11px;letter-spacing:.1em}
+  .hbtn{background:none;border:1px solid var(--border);color:var(--txt-dim);font-family:var(--mono);font-size:10px;padding:4px 8px;cursor:pointer;letter-spacing:.1em;text-decoration:none}
+  .hbtn:hover{color:var(--amber);border-color:var(--amber)}
+  .hbtn.solid{background:var(--amber);color:#000;border-color:var(--amber);font-weight:700}
+  .hbtn.solid:hover{filter:brightness(1.15);color:#000}
+
+  /* ---------- COMMAND BAR ---------- */
+  #cmdbar{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--panel2);border-bottom:1px solid var(--border);flex-wrap:wrap;position:sticky;top:0;z-index:40}
+  #cmdprompt{color:var(--amber);font-weight:700}
+  #cmd{flex:1;min-width:160px;background:none;border:none;outline:none;color:var(--txt);font-family:var(--mono);font-size:13px;text-transform:uppercase}
+  #cmdhint{color:var(--txt-dim);font-size:10px;letter-spacing:.05em}
+  .fkeys{display:flex;gap:6px;flex-wrap:wrap}
+  .fkey{background:none;border:1px solid var(--border);color:var(--txt-dim);font-family:var(--mono);font-size:10px;padding:3px 8px;cursor:pointer;letter-spacing:.08em}
+  .fkey:hover{color:#000;background:var(--amber);border-color:var(--amber)}
+  #cmdmsg{width:100%;color:var(--red);font-size:11px;min-height:0}
+
+  /* ---------- TICKER TAPE ---------- */
+  #tape{overflow:hidden;border-bottom:1px solid var(--border);background:#000;white-space:nowrap}
+  #tapeTrack{display:inline-block;padding:6px 0;animation:scroll 48s linear infinite}
+  #tape:hover #tapeTrack{animation-play-state:paused}
+  @keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  .tk{margin:0 28px;font-size:11px;letter-spacing:.05em;color:var(--txt-dim)}
+  .tk b{color:var(--amber);font-weight:700}
+  .tk .g{color:var(--green)}
+
+  /* ---------- LAYOUT ---------- */
+  main{max-width:1500px;margin:0 auto;padding:4px 16px 24px}
+  .sechead{display:flex;align-items:baseline;gap:14px;margin:26px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+  .sechead .num{color:var(--amber);font-weight:700;font-size:15px;letter-spacing:.1em}
+  .sechead .nm{font-weight:700;font-size:13px;letter-spacing:.22em}
+  .sechead .plain{color:var(--txt-dim);font-size:11px;letter-spacing:.04em}
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:10px}
+  .panel{background:var(--panel);border:1px solid var(--border);display:flex;flex-direction:column;transition:border-color .3s, box-shadow .3s}
+  .panel:hover{border-color:var(--border-hi)}
+  .panel.flash{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber), 0 0 24px rgba(255,159,10,.15)}
+  .phead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;border-bottom:1px solid var(--border);background:var(--panel2);flex-wrap:wrap}
+  .phead h2{font-size:11px;letter-spacing:.18em;color:var(--amber);font-weight:700}
+  .phead span{font-size:10px;color:var(--txt-dim)}
+  .pbody{padding:12px;flex:1}
+  .c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}
+  .c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+  @media(max-width:1100px){.c3,.c4,.c5,.c7,.c8{grid-column:span 6}}
+  @media(max-width:760px){.c3,.c4,.c5,.c6,.c7,.c8{grid-column:span 12}}
+
+  /* ---------- DES ---------- */
+  .des p{line-height:1.75;color:var(--txt);margin-bottom:12px;font-size:12.5px}
+  .kv{width:100%;border-collapse:collapse;font-size:12px}
+  .kv td{padding:4.5px 0;border-bottom:1px dashed #1c1c24}
+  .kv td:first-child{color:var(--txt-dim);width:42%}
+  .kv td:last-child{text-align:right}
+
+  /* ---------- CHART ---------- */
+  #chartWrap{position:relative;flex:1;min-height:300px}
+  #chart{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+  #chartTip{position:absolute;pointer-events:none;background:#000;border:1px solid var(--amber);padding:6px 9px;font-size:10px;line-height:1.6;display:none;z-index:5;white-space:nowrap;max-width:none}
+  #chartTip b{color:var(--amber)}
+  #chartTip .proj{color:var(--blue)}
+  .legend{display:flex;gap:18px;padding:0 12px 10px;font-size:10px;color:var(--txt-dim);letter-spacing:.08em}
+  .legend i{display:inline-block;width:18px;height:0;border-top:2px solid var(--amber);vertical-align:middle;margin-right:6px}
+  .legend i.dash{border-top-style:dashed;border-top-color:var(--blue)}
+
+  /* ---------- RATING (horizontal) ---------- */
+  .anr{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+  .anr .left{min-width:230px;flex:1}
+  .anr .right{flex:2;min-width:280px}
+  .bigrating{font-size:26px;font-weight:700;color:var(--green);letter-spacing:.08em;margin-bottom:4px}
+  .rsub{color:var(--txt-dim);font-size:11px;margin-bottom:14px}
+  .rbar{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:11px}
+  .rbar .lbl{width:38px;color:var(--txt-dim)}
+  .rbar .track{flex:1;height:10px;background:#16161c}
+  .rbar .fill{height:100%;width:0;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+  .rbar .n{width:18px;text-align:right;color:var(--txt-dim)}
+  blockquote{border-left:2px solid var(--amber);padding:10px 14px;color:var(--txt);line-height:1.7;font-size:12.5px;font-style:italic}
+  blockquote footer{color:var(--txt-dim);font-style:normal;font-size:10px;margin-top:8px;letter-spacing:.08em}
+
+  /* ---------- EXPERIENCE ---------- */
+  .xp .top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+  .xp .role{font-weight:700;color:var(--txt);font-size:13px}
+  .xp .dates{color:var(--txt-dim);font-size:11px}
+  .xp .org{color:var(--amber);margin-bottom:8px}
+  .xp .org span{color:var(--txt-dim);font-size:11px}
+  .xp ul{list-style:none;margin-top:4px}
+  .xp li{position:relative;padding:4px 0 4px 16px;color:var(--txt-dim);font-size:12px;line-height:1.6;border-bottom:1px dashed #17171e}
+  .xp li:last-child{border-bottom:none}
+  .xp li::before{content:"–";position:absolute;left:0;color:var(--amber)}
+  .tag{display:inline-block;border:1px solid var(--border);color:var(--txt-dim);font-size:9px;letter-spacing:.1em;padding:2px 6px;margin:8px 4px 0 0}
+
+  /* ---------- PROJECTS ---------- */
+  .pcard{cursor:pointer}
+  .pcard .pbody{display:flex;flex-direction:column;gap:8px}
+  .ptag{font-size:9px;letter-spacing:.18em;color:var(--amber)}
+  .ptitle{font-weight:700;font-size:13.5px;line-height:1.45}
+  .psum{color:var(--txt-dim);font-size:12px;line-height:1.65;flex:1}
+  .pfoot{display:flex;justify-content:space-between;align-items:center;font-size:10px;letter-spacing:.1em;margin-top:4px}
+  .status{padding:2px 7px;font-weight:700;font-size:9px;letter-spacing:.12em}
+  .status.done{color:var(--green);border:1px solid var(--green)}
+  .status.wip{color:var(--amber);border:1px solid var(--amber)}
+  .status.pipe{color:var(--blue);border:1px solid var(--blue)}
+  .pview{color:var(--txt-dim)}
+  .pcard:hover .pview{color:var(--amber)}
+  .pcard.pipeCard{opacity:.75;cursor:default}
+
+  /* ---------- TABLES ---------- */
+  table.list{width:100%;border-collapse:collapse;font-size:12px}
+  table.list th{text-align:left;color:var(--txt-dim);font-size:9px;letter-spacing:.15em;padding:4px 6px;border-bottom:1px solid var(--border);font-weight:400}
+  table.list td{padding:6.5px 6px;border-bottom:1px dashed #1c1c24}
+  table.list tr:last-child td{border-bottom:none}
+  .dt{color:var(--txt-dim);white-space:nowrap;font-size:11px}
+  .issuer{color:var(--amber);font-size:11px}
+  .wipdt{color:var(--blue);font-size:10px;white-space:nowrap}
+
+  /* ---------- SKILLS / LANGUAGES ---------- */
+  .gauge{margin-bottom:12px}
+  .gauge .gl{display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px;gap:8px}
+  .gauge .gl span:last-child{color:var(--txt-dim);text-align:right}
+  .gauge .track{height:8px;background:#16161c;position:relative;overflow:hidden}
+  .gauge .fill{height:100%;width:0;background:linear-gradient(90deg,var(--amber-dim),var(--amber));transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+  .chip{border:1px solid var(--border);color:var(--txt);font-size:11px;padding:4px 9px}
+
+  /* ---------- BOOK ---------- */
+  table.book{width:100%;border-collapse:collapse;font-size:12px}
+  table.book th{text-align:left;color:var(--txt-dim);font-size:9px;letter-spacing:.15em;padding:4px 8px;border-bottom:1px solid var(--border);font-weight:400}
+  table.book td{padding:9px 8px;border-bottom:1px dashed #1c1c24}
+  table.book tr.row{cursor:pointer;transition:background .15s}
+  table.book tr.row:hover{background:#15151d}
+  table.book tr.row:hover .sym{color:#000;background:var(--amber)}
+  .sym{color:var(--amber);font-weight:700;padding:1px 5px;transition:all .15s}
+  .booknote{color:var(--txt-dim);font-size:10px;margin-top:10px;letter-spacing:.05em}
+
+  /* ---------- ORDERS / CONTACT ---------- */
+  .orders{display:flex;gap:26px;flex-wrap:wrap}
+  .orders .olist{flex:1;min-width:280px}
+  .order{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px dashed #1c1c24;font-size:12px;gap:8px;flex-wrap:wrap}
+  .order:last-child{border-bottom:none}
+  .order .side{color:var(--green);font-weight:700}
+  .order .st{color:var(--txt-dim);font-size:10px;letter-spacing:.1em}
+  .contactbox{flex:1;min-width:280px}
+  .ctabtn{display:block;width:100%;margin-bottom:8px;background:var(--amber);color:#000;border:none;font-family:var(--mono);font-weight:700;font-size:12px;letter-spacing:.12em;padding:12px;cursor:pointer;text-align:center;text-decoration:none}
+  .ctabtn:hover{filter:brightness(1.15)}
+  .ctabtn.ghost{background:none;border:1px solid var(--border);color:var(--txt)}
+  .ctabtn.ghost:hover{border-color:var(--amber);color:var(--amber);filter:none}
+
+  footer.page{padding:14px 16px 28px;text-align:center;color:var(--txt-dim);font-size:10px;letter-spacing:.06em;line-height:1.8}
+
+  /* ---------- MODAL ---------- */
+  #modalBack{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:50;display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+  #modalBack.open{display:flex}
+  #modal{width:min(600px,92vw);max-height:86vh;overflow:auto;background:var(--panel);border:1px solid var(--amber);box-shadow:0 0 60px rgba(255,159,10,.18);animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes pop{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
+  #modalClose{background:none;border:none;color:var(--txt-dim);font-family:var(--mono);font-size:14px;cursor:pointer}
+  #modalClose:hover{color:var(--red)}
+  #modalBody{padding:18px}
+  #modalBody .meta{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;font-size:10px;letter-spacing:.1em;color:var(--txt-dim)}
+  #modalBody .meta b{color:var(--green)}
+  #modalBody p{line-height:1.8;font-size:13px;margin-bottom:10px}
+  #modalBody ul{list-style:none;margin-top:6px}
+  #modalBody li{position:relative;padding:4px 0 4px 16px;color:var(--txt-dim);font-size:12px;line-height:1.65}
+  #modalBody li::before{content:"–";position:absolute;left:0;color:var(--amber)}
+  #modalNav{display:flex;justify-content:space-between;padding:10px 18px;border-top:1px solid var(--border);font-size:10px;color:var(--txt-dim)}
+  #modalNav button{background:none;border:none;color:var(--amber);font-family:var(--mono);font-size:10px;cursor:pointer;letter-spacing:.1em}
+</style>
+</head>
+<body data-theme="amber">
+
+<!-- BOOT -->
+<div id="boot">
+  <div id="bootInner">
+    <div id="bootLines" class="cursor"></div>
+    <div id="bootSkip">[ CLICK OR PRESS ANY KEY TO SKIP ]</div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <span class="logo">FW</span>
+  <div>
+    <div class="hname">FLORIS WITHAAR <span style="color:var(--txt-dim)">&lt;EQUITY&gt;</span></div>
+    <div class="hsub">INTERNATIONAL BUSINESS · FINANCE TRACK · LISBON / MAASTRICHT</div>
+  </div>
+  <div>
+    <span id="livePrice">205.00</span>
+    <span id="liveDelta" class="up">▲ +105.0% SINCE LISTING</span>
+  </div>
+  <div class="hspacer"></div>
+  <span id="clock"></span>
+  <a class="hbtn solid" href="Floris-Withaar-CV.pdf" download>DOWNLOAD CV (PDF)</a>
+  <a class="hbtn" href="https://linkedin.com/in/floriswithaar" target="_blank" rel="noopener">LINKEDIN ↗</a>
+  <button class="hbtn" id="themeBtn" title="toggle terminal colour">THEME</button>
+</header>
+
+<!-- COMMAND BAR (sticky nav) -->
+<div id="cmdbar">
+  <span id="cmdprompt">&gt;</span>
+  <input id="cmd" autocomplete="off" spellcheck="false" placeholder="TYPE A COMMAND — TRY HELP ⏎"/>
+  <span id="cmdhint">PRESS / TO FOCUS</span>
+  <div class="fkeys">
+    <button class="fkey" data-cmd="DES">01 OVERVIEW</button>
+    <button class="fkey" data-cmd="EXP">02 EXPERIENCE</button>
+    <button class="fkey" data-cmd="PRJ">03 PROJECTS</button>
+    <button class="fkey" data-cmd="CERT">04 CREDENTIALS</button>
+    <button class="fkey" data-cmd="BOOK">05 OFF DESK</button>
+    <button class="fkey" data-cmd="ORD">06 CONTACT</button>
+  </div>
+  <div id="cmdmsg"></div>
+</div>
+
+<!-- TICKER TAPE -->
+<div id="tape"><div id="tapeTrack"></div></div>
+
+<main>
+
+  <!-- ============ 01 OVERVIEW ============ -->
+  <div class="sechead" id="s1">
+    <span class="num">01</span><span class="nm">OVERVIEW</span>
+    <span class="plain">who this candidate is, and where the line is heading</span>
+  </div>
+  <div class="grid">
+
+    <section class="panel c5" id="p-des">
+      <div class="phead"><h2>DES — DESCRIPTION</h2><span>PROFILE</span></div>
+      <div class="pbody des">
+        <p>Third-year International Business student (Zuyd University of Applied
+        Sciences, Maastricht) with two years of hands-on experience in business
+        development, commercial partnerships, and digital marketing across
+        early-stage luxury brands. Currently completing a BD internship at
+        <b style="color:var(--amber)">Ynertia</b> in Lisbon while managing partner
+        development for two luxury watch brands —
+        <b style="color:var(--amber)">Lebois&nbsp;&amp;&nbsp;Co</b> and
+        <b style="color:var(--amber)">Airain</b> — remotely.</p>
+        <p>In parallel: a deliberate finance build-out — Bloomberg certifications,
+        Wall Street Prep Financial &amp; Valuation Modelling, and a growing set of
+        analysis projects (see 03). Direction: corporate finance, transaction
+        services, and investing.</p>
+        <table class="kv">
+          <tr><td>TICKER</td><td>FW</td></tr>
+          <tr><td>ASSET CLASS</td><td>EARLY-CAREER FINANCE TALENT</td></tr>
+          <tr><td>LISTED</td><td>JAN 2024</td></tr>
+          <tr><td>BASE</td><td>LISBON → BEIJING (SEP 2026)</td></tr>
+          <tr><td>HOME MARKET</td><td>MAASTRICHT, NL</td></tr>
+          <tr><td>AVAILABILITY</td><td class="up">AUG 2026 · OPEN TO RELOCATION</td></tr>
+          <tr><td>LANGUAGES</td><td>NL · EN · DE · PT</td></tr>
+          <tr><td>COVERAGE</td><td>2 LUXURY WATCH BRANDS</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel c7" id="p-chart">
+      <div class="phead"><h2>GP — GROWTH PATH</h2><span>JAN 2024 → SEP 2028 · HOVER FOR EVENTS</span></div>
+      <div class="pbody" style="padding:0;display:flex;flex-direction:column">
+        <div id="chartWrap">
+          <canvas id="chart"></canvas>
+          <div id="chartTip"></div>
+        </div>
+        <div class="legend">
+          <span><i></i>REALISED</span>
+          <span><i class="dash"></i>PROJECTED ROADMAP</span>
+          <span style="margin-left:auto">◆ = CATALYST</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel c12" id="p-rating">
+      <div class="phead"><h2>ANR — ANALYST RATING</h2><span>WHAT PEOPLE WHO WORKED WITH HIM SAY</span></div>
+      <div class="pbody anr">
+        <div class="left">
+          <div class="bigrating">STRONG BUY</div>
+          <div class="rsub">CONSENSUS · PRICE TARGET: HIGHER</div>
+          <div class="rbar"><span class="lbl">BUY</span><div class="track"><div class="fill" data-w="92%" style="background:var(--green)"></div></div><span class="n">11</span></div>
+          <div class="rbar"><span class="lbl">HOLD</span><div class="track"><div class="fill" data-w="8%" style="background:var(--amber)"></div></div><span class="n">1</span></div>
+          <div class="rbar"><span class="lbl">SELL</span><div class="track"><div class="fill" data-w="0%" style="background:var(--red)"></div></div><span class="n">0</span></div>
+        </div>
+        <div class="right">
+          <blockquote>
+            “Floris’ eagerness to learn stands out, together with the speed at which he
+            applies new knowledge in practice. He knows how to translate theory into
+            concrete actions and experiments purposefully.”
+            <footer>— TOM VAN WIJLICK · CEO, CDMLEC</footer>
+          </blockquote>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ 02 EXPERIENCE ============ -->
+  <div class="sechead" id="s2">
+    <span class="num">02</span><span class="nm">EXPERIENCE</span>
+    <span class="plain">active positions — both currently held</span>
+  </div>
+  <div class="grid">
+
+    <section class="panel c6" id="p-exp">
+      <div class="phead"><h2>EXP-01 — BUSINESS DEVELOPMENT INTERN</h2><span>MAR 2026 — PRESENT</span></div>
+      <div class="pbody xp">
+        <div class="org">YNERTIA <span>· LISBON, PORTUGAL</span></div>
+        <ul>
+          <li>Research and qualify prospective partners across relevant market segments; build and maintain target lists for the outreach pipeline.</li>
+          <li>Lead initial outreach to prospective partners — first contact, follow-up cadence, and early-stage relationship development.</li>
+          <li>Support senior BD with market mapping, stakeholder analysis, and preparation of commercial materials in a multilingual environment.</li>
+        </ul>
+        <span class="tag">PIPELINE BUILDING</span><span class="tag">MARKET MAPPING</span><span class="tag">STAKEHOLDER ANALYSIS</span>
+      </div>
+    </section>
+
+    <section class="panel c6" id="p-exp2">
+      <div class="phead"><h2>EXP-02 — DIGITAL MARKETING ASSOCIATE</h2><span>JAN 2024 — PRESENT</span></div>
+      <div class="pbody xp">
+        <div class="org">CDMLEC — LEBOIS &amp; CO · AIRAIN <span>· REUVER, NL · REMOTE</span></div>
+        <ul>
+          <li>Built a hotel gifting partnership strategy targeting 27 ultra-luxury properties (€5,000+/night) across 9 markets, with a full commercial activation model and named contacts.</li>
+          <li>Produced the complete launch package for the Bleu sur Blanc Heritage Chronograph Atelier (Grand Feu enamel, limited to 25 pieces): retailer documentation, souscription model, editorial copy.</li>
+          <li>Managed Meta advertising for both brands; built the internal CPM / CTR / CPR benchmark reference for Western European luxury targeting.</li>
+          <li>Own marketing communications across two brands: campaign strategy, partner correspondence, content production, brand assets.</li>
+        </ul>
+        <span class="tag">PARTNERSHIPS</span><span class="tag">LUXURY</span><span class="tag">PAID MEDIA</span><span class="tag">COMMERCIAL MODELLING</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ 03 PROJECTS ============ -->
+  <div class="sechead" id="s3">
+    <span class="num">03</span><span class="nm">PROJECTS</span>
+    <span class="plain">analysis &amp; research work — click a card for the full note</span>
+  </div>
+  <div class="grid" id="projGrid"></div>
+
+  <!-- ============ 04 CREDENTIALS ============ -->
+  <div class="sechead" id="s4">
+    <span class="num">04</span><span class="nm">CREDENTIALS</span>
+    <span class="plain">education, certifications, capabilities</span>
+  </div>
+  <div class="grid">
+
+    <section class="panel c4" id="p-edu">
+      <div class="phead"><h2>EDU — EDUCATION</h2><span>SEP 2024 — JUL 2028</span></div>
+      <div class="pbody">
+        <table class="list">
+          <tr><td><b>B.B.A. International Business</b><br>
+            <span class="dt">Zuyd University of Applied Sciences · Maastricht</span></td>
+            <td class="dt">2024–2028</td></tr>
+          <tr><td>Exchange semester — IBS.BFSU, Beijing Foreign Studies University<br>
+            <span class="dt">Corporate Finance · Financial Markets &amp; Institutions · International Investment Analysis · Econometrics</span></td>
+            <td class="wipdt">SEP 2026</td></tr>
+          <tr><td>Pre-master prior to graduating internship</td><td class="wipdt">FEB 2027</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel c4" id="p-cert">
+      <div class="phead"><h2>CERT — CERTIFICATIONS</h2><span>ACCUMULATING</span></div>
+      <div class="pbody">
+        <table class="list" id="certTable">
+          <tr><th>CERTIFICATION</th><th>ISSUER</th><th>DATE</th></tr>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel c4" id="p-skl">
+      <div class="phead"><h2>SKL — CAPABILITIES</h2><span>LANGUAGES &amp; TECHNICAL</span></div>
+      <div class="pbody">
+        <div id="gauges"></div>
+        <div style="color:var(--txt-dim);font-size:9px;letter-spacing:.15em;margin:10px 0 2px">TECHNICAL</div>
+        <div class="chips" id="techChips"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ 05 OFF DESK ============ -->
+  <div class="sechead" id="s5">
+    <span class="num">05</span><span class="nm">OFF DESK</span>
+    <span class="plain">the personal book — what he runs on outside work · click a position</span>
+  </div>
+  <div class="grid">
+    <section class="panel c12" id="p-book">
+      <div class="phead"><h2>BOOK — PERSONAL HOLDINGS</h2><span>LONG-TERM POSITIONS · NOT FOR SALE</span></div>
+      <div class="pbody">
+        <table class="book">
+          <thead><tr><th>SYM</th><th>POSITION</th><th>THEME</th><th>HOLDING PERIOD</th></tr></thead>
+          <tbody id="bookBody"></tbody>
+        </table>
+        <div class="booknote">SHORTCUTS: PRESS 1–6 FOR A POSITION NOTE · ESC TO CLOSE</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ 06 CONTACT ============ -->
+  <div class="sechead" id="s6">
+    <span class="num">06</span><span class="nm">CONTACT</span>
+    <span class="plain">open orders — looking to fill from August 2026</span>
+  </div>
+  <div class="grid">
+    <section class="panel c12" id="p-orders">
+      <div class="phead"><h2>ORD — OPEN ORDERS</h2><span>GTC = GOOD TILL CONTACTED</span></div>
+      <div class="pbody orders">
+        <div class="olist">
+          <div class="order"><span><span class="side">BUY</span> M&amp;A / TRANSACTION SERVICES INTERNSHIP</span><span class="st">OPEN · GTC</span></div>
+          <div class="order"><span><span class="side">BUY</span> CORPORATE FINANCE INTERNSHIP</span><span class="st">OPEN · GTC</span></div>
+          <div class="order"><span><span class="side">BUY</span> FP&amp;A INTERNSHIP</span><span class="st">OPEN · GTC</span></div>
+          <div class="order"><span><span class="side">BUY</span> STRATEGY CONSULTING INTERNSHIP</span><span class="st">OPEN · GTC</span></div>
+        </div>
+        <div class="contactbox">
+          <a class="ctabtn" href="mailto:floris.withaar@gmail.com?subject=FW%20EQUITY%20—%20EXECUTE%20ORDER">EMAIL → FLORIS.WITHAAR@GMAIL.COM</a>
+          <a class="ctabtn ghost" href="https://linkedin.com/in/floriswithaar" target="_blank" rel="noopener">LINKEDIN → /IN/FLORISWITHAAR</a>
+          <a class="ctabtn ghost" href="Floris-Withaar-CV.pdf" download>DOWNLOAD CV (PDF)</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+</main>
+
+<footer class="page">
+  FW TERMINAL v2.0 — EVERYTHING ABOVE IS REAL; ONLY THE FRAMING IS BORROWED FROM THE DESK.<br>
+  PAST PERFORMANCE IS, IN THIS ONE CASE, A RELIABLE INDICATOR OF FUTURE RESULTS.
+</footer>
+
+<!-- MODAL -->
+<div id="modalBack">
+  <div id="modal">
+    <div class="phead"><h2 id="modalTitle"></h2><button id="modalClose">✕</button></div>
+    <div id="modalBody"></div>
+    <div id="modalNav">
+      <button id="modalPrev">← PREV</button>
+      <span id="modalIdx"></span>
+      <button id="modalNext">NEXT →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   FW TERMINAL v2 — all editable content lives in DATA below.
+   ===================================================================== */
+const DATA = {
+  certs: [
+    {name:"Financial & Valuation Modelling",            issuer:"WALL STREET PREP", date:"IN PROGRESS · 2026", wip:true},
+    {name:"Inside LVMH — Ops & Supply Chain, Retail",   issuer:"LVMH",             date:"IN PROGRESS · 2026", wip:true},
+    {name:"Finance Fundamentals · Market Concepts · Spreadsheet Analysis · ESG", issuer:"BLOOMBERG", date:"2025"},
+    {name:"Financial Markets",                          issuer:"YALE · COURSERA",     date:"2025"},
+    {name:"Economics of Money and Banking",             issuer:"COLUMBIA · COURSERA", date:"2025"},
+    {name:"Luxury Management",                          issuer:"BOCCONI · COURSERA",  date:"2025"},
+    {name:"Excel Proficiency",                          issuer:"EXCELEXERCISES.COM",  date:"2025"}
+  ],
+  languages: [
+    {name:"DUTCH",      note:"NATIVE",       w:100},
+    {name:"ENGLISH",    note:"FLUENT",       w:92},
+    {name:"GERMAN",     note:"INTERMEDIATE", w:60},
+    {name:"PORTUGUESE", note:"BASIC",        w:30}
+  ],
+  tech: ["EXCEL","META ADS MANAGER","MAILCHIMP","GOOGLE ANALYTICS","GOOGLE WORKSPACE","LINKEDIN PROSPECTING","GENERATIVE AI TOOLS"],
+  projects: [
+    {tag:"FINANCIAL ANALYSIS", title:"Coca-Cola vs PepsiCo — Comparable Company Analysis", status:"done",
+     sum:"Trading multiples, LTM calculations, and financial ratio analysis across five-year horizons, built from real SEC filings.",
+     detail:{
+       intro:"A full comps exercise on two of the most-covered names in consumer staples — chosen precisely because the market knows them well, so any sloppy number is immediately visible.",
+       bullets:[
+         "Source data pulled from actual 10-K and 10-Q filings — no pre-cleaned datasets",
+         "LTM revenue and profitability calculations across both names",
+         "Trading multiples (EV/EBITDA, P/E) and five-year financial ratio trends",
+         "Side-by-side operational comparison: margins, returns, capital structure"
+       ]}},
+    {tag:"VALUATION · FLAGSHIP", title:"Ferrari N.V. (RACE) — Full Financial Model", status:"wip",
+     sum:"Three-statement model and valuation, built alongside Wall Street Prep's Financial & Valuation Modelling programme and Rosenbaum & Pearl.",
+     detail:{
+       intro:"The flagship build: a complete model of Ferrari — a company that sits exactly at the intersection of the luxury industry I work in and the finance career I'm building toward.",
+       bullets:[
+         "Three-statement model with full revenue build and margin drivers",
+         "Methodology paired from Wall Street Prep Premium Package and Rosenbaum & Pearl (Investment Banking)",
+         "DCF and trading comparables to follow as the programme progresses",
+         "Intended as a recruiting artifact — the model will be shared on request"
+       ]}},
+    {tag:"SUPPLY CHAIN", title:"Low Water Cotton — Xinjiang Supply Chain Viability", status:"done",
+     sum:"Commercial viability research across the full cotton supply chain, farm to export port. Seven deliverables, two languages.",
+     detail:{
+       intro:"Commercial viability research across the full Xinjiang cotton supply chain — from farm to export port — for a low-water-usage cotton concept.",
+       bullets:[
+         "Seven deliverables covering the full chain",
+         "Bilingual Mandarin/English interview guides for field research",
+         "University partnership pitch strategy targeting Chinese agricultural institutions",
+         "Market-entry framing for a sustainability-differentiated commodity"
+       ]}},
+    {tag:"OPERATIONS", title:"Medtronic — Logistics Optimisation", status:"done",
+     sum:"Workflow data analysis identifying operational bottlenecks, with concrete process improvement recommendations.",
+     detail:{
+       intro:"An operations project on real Medtronic logistics workflows: find where the process actually loses time, prove it with the data, and propose fixes that survive contact with the people doing the work.",
+       bullets:[
+         "Workflow data analysis across the logistics chain",
+         "Bottleneck identification backed by quantitative evidence",
+         "Concrete, implementable process improvement recommendations"
+       ]}},
+    {tag:"PIPELINE", title:"Beijing Exchange Coursework — IBS.BFSU", status:"pipe", pipe:true,
+     sum:"Corporate Finance · Financial Markets & Institutions · International Investment Analysis · Econometrics · Macroeconomics — from Sep 2026. New analysis work will be listed here as it completes."}
+  ],
+  book: [
+    {sym:"WTCH", name:"Mechanical Watches", theme:"CRAFT & LUXURY", hold:"LONG-TERM",
+     note:"A mechanical watch is a small, stubborn argument against planned obsolescence — hundreds of parts engineered to last a century. The luxury industry at its best is the part that still takes craft seriously. I liked this enough to make it my day job: I market two watch brands, Lebois & Co and Airain."},
+    {sym:"AUTO", name:"Automotive Culture", theme:"ENGINEERING & SPEED", hold:"SINCE CHILDHOOD",
+     note:"Cars are where engineering, design, and brand meet — which is also a fair description of why Ferrari became the subject of my flagship financial model. The fascination runs from Group B rally footage to the economics of limited production runs."},
+    {sym:"RUN",  name:"Marathon Project", theme:"ENDURANCE", hold:"BUILDING",
+     note:"Long Sunday runs along the Tagus, training toward a first marathon — planned around the Beijing semester. Running is where the week gets sorted: no inbox, no inputs, just distance. The discipline transfers directly to everything else on this page."},
+    {sym:"LIFT", name:"The Gym", theme:"DISCIPLINE", hold:"NEVER SELLS",
+     note:"Three sessions a week, non-negotiable. Work can compress, sleep can compress, weekends can get eaten — the hours under the bar don't. The people I respect most all have a version of this: a standing appointment with their body that nothing else is allowed to reschedule."},
+    {sym:"INCR", name:"Taleb's Incerto", theme:"BEHAVIORAL FINANCE", hold:"COMPOUNDING",
+     note:"Currently working through the Incerto, with Housel, Greene, and Thiel on the same shelf. Behavioral finance is the honest version of finance: the numbers are clean, the humans are not. Reading about how people actually behave around risk is the cheapest edge available."},
+    {sym:"VNTR", name:"Early-Stage Companies", theme:"BUILDING", hold:"OVERWEIGHT",
+     note:"I'm drawn to companies small enough that one person's work visibly moves the line — it's why both of my roles so far have been at early-stage brands. Watching capital, product, and persuasion interact at that scale teaches more than any case study."}
+  ],
+  /* growth path — REALISED: one value per month, JAN 2024 → JUN 2026 (30 pts) */
+  series: [100,102,99,104,107,105,110,108,113,117,115,121,
+           126,123,131,128,136,141,138,146,152,149,158,166,
+           174,170,181,189,196,205],
+  /* PROJECTED continues monthly to SEP 2028 (generated at load) */
+  events: {
+    0:  {t:"LISTING — JOINS CDMLEC · LEBOIS & CO + AIRAIN"},
+    8:  {t:"B.B.A. INTERNATIONAL BUSINESS BEGINS — ZUYD, MAASTRICHT"},
+    21: {t:"BLOOMBERG CERTIFICATIONS ×4 — BMC · FUNDAMENTALS · SPREADSHEET · ESG"},
+    23: {t:"YALE FINANCIAL MARKETS + COLUMBIA MONEY & BANKING + BOCCONI LUXURY MGMT"},
+    26: {t:"BD INTERNSHIP BEGINS — YNERTIA, LISBON"},
+    28: {t:"WALL STREET PREP F&V MODELLING + INSIDE LVMH — IN PROGRESS"},
+    29: {t:"TODAY — FERRARI (RACE) MODEL UNDER CONSTRUCTION"},
+    32: {t:"EXCHANGE SEMESTER — IBS.BFSU, BEIJING", proj:true},
+    34: {t:"GMAT — SCHEDULED, BEIJING", proj:true},
+    37: {t:"PRE-MASTER — ZUYD", proj:true},
+    43: {t:"CFA LEVEL 1 — SCHEDULED", proj:true},
+    45: {t:"GRADUATING INTERNSHIP — TRANSACTION SERVICES / CORP FIN, ABROAD", proj:true},
+    56: {t:"MSC FINANCE INTAKE — TARGET", proj:true}
+  },
+  tape: [
+    "<b>FW</b> AVAILABLE AUG 2026 — M&A · TRANSACTION SERVICES · CORPORATE FINANCE · <span class='g'>OPEN TO RELOCATION</span>",
+    "<b>NOW</b> BD INTERN @ YNERTIA, LISBON + DIGITAL MARKETING ASSOCIATE @ CDMLEC (REMOTE)",
+    "<b>BUILD</b> FERRARI (RACE) FINANCIAL MODEL IN PROGRESS — WALL STREET PREP + ROSENBAUM & PEARL",
+    "<b>CERT</b> BLOOMBERG ×4 · YALE · COLUMBIA · BOCCONI · WSP IN PROGRESS · INSIDE LVMH IN PROGRESS",
+    "<b>DEAL</b> 27-PROPERTY ULTRA-LUXURY HOTEL GIFTING STRATEGY ACROSS 9 MARKETS — DELIVERED",
+    "<b>LAUNCH</b> BLEU SUR BLANC HERITAGE CHRONOGRAPH ATELIER — FULL LAUNCH PACKAGE, 25 PIECES",
+    "<b>CEO QUOTE</b> “EAGERNESS TO LEARN STANDS OUT… APPLIES NEW KNOWLEDGE AT SPEED” — T. VAN WIJLICK, CDMLEC",
+    "<b>NEXT</b> BEIJING EXCHANGE SEP 2026 → GMAT → CFA L1 2027 → MSC FINANCE 2028",
+    "<b>LANG</b> NL NATIVE · EN FLUENT · DE INTERMEDIATE · PT BASIC",
+    "<b>RATING</b> <span class='g'>STRONG BUY</span> — 11 BUY · 1 HOLD · 0 SELL",
+    "<b>CONTACT</b> FLORIS.WITHAAR@GMAIL.COM · LINKEDIN.COM/IN/FLORISWITHAAR"
+  ]
+};
+
+/* projected segment: JUL 2026 (i=30) → SEP 2028 (i=56) */
+const PROJ=[];
+(function(){
+  const last=DATA.series[DATA.series.length-1];
+  for(let i=30;i<=56;i++){
+    PROJ.push(+(last+(i-29)*3.4+Math.sin(i*1.7)*2).toFixed(1));
+  }
+})();
+const N_ACT=DATA.series.length;           // 30
+const N_ALL=N_ACT+PROJ.length;            // 57
+const valAt=i=> i<N_ACT ? DATA.series[i] : PROJ[i-N_ACT];
+
+const MONTHS=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+const labelOf=i=>MONTHS[i%12]+" "+(2024+Math.floor(i/12));
+const $=s=>document.querySelector(s);
+
+/* ---------- BOOT ---------- */
+const BOOT_LINES=[
+  "FW TERMINAL v2.0 — PROPRIETARY BUILD",
+  "AUTHENTICATING VISITOR ............ <ok>OK</ok>",
+  "LOADING ASSET: FLORIS WITHAAR ..... <ok>OK</ok>",
+  "MOUNTING CREDENTIALS .............. <ok>OK</ok>",
+  "SYNCING LISBON / MAASTRICHT ....... <ok>OK</ok>",
+  "PRICING TRAJECTORY ................ <ok>UP AND TO THE RIGHT</ok>",
+  "",
+  "WELCOME. THE MARKET IS OPEN."
+];
+let bootDone=false;
+function endBoot(){
+  if(bootDone) return; bootDone=true;
+  $("#boot").classList.add("done");
+  setTimeout(()=>{ const b=$("#boot"); if(b) b.remove(); },700);
+  animateOnLoad();
+}
+(function boot(){
+  const el=$("#bootLines"); let li=0,ci=0,out="";
+  function tick(){
+    if(bootDone) return;
+    if(li>=BOOT_LINES.length){ setTimeout(endBoot,900); return; }
+    const line=BOOT_LINES[li];
+    if(ci<=line.length){
+      out=out.split("\n").slice(0,li).join("\n")+(li?"\n":"")+line.slice(0,ci);
+      el.innerHTML=out.replace(/<ok>/g,'<span class="ok">').replace(/<\/ok>/g,"</span>");
+      ci+=2; setTimeout(tick,14);
+    } else { li++; ci=0; out+="\n"; setTimeout(tick,120); }
+  }
+  tick();
+  $("#boot").addEventListener("click",endBoot);
+  window.addEventListener("keydown",function skip(){ endBoot(); },{once:true});
+})();
+
+/* ---------- CLOCK + LIVE PRICE ---------- */
+setInterval(()=>{ $("#clock").textContent=new Date().toLocaleString("en-GB",{weekday:"short",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"}).toUpperCase(); },1000);
+let px=DATA.series[N_ACT-1];
+setInterval(()=>{
+  const d=(Math.random()-0.42)*0.6; px=Math.max(180,px+d);
+  const el=$("#livePrice"); el.textContent=px.toFixed(2);
+  el.classList.remove("up","down"); void el.offsetWidth;
+  el.classList.add(d>=0?"up":"down");
+},2800);
+
+/* ---------- TAPE ---------- */
+(function(){
+  const items=DATA.tape.map(t=>`<span class="tk">${t} <span style="color:#333">◆</span></span>`).join("");
+  $("#tapeTrack").innerHTML=items+items;
+})();
+
+/* ---------- CERTS ---------- */
+(function(){
+  const t=$("#certTable");
+  DATA.certs.forEach(c=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${c.name}</td><td class="issuer">${c.issuer}</td><td class="${c.wip?'wipdt':'dt'}">${c.date}</td>`;
+    t.appendChild(tr);
+  });
+})();
+
+/* ---------- LANGUAGES + TECH ---------- */
+(function(){
+  const g=$("#gauges");
+  DATA.languages.forEach(s=>{
+    const d=document.createElement("div"); d.className="gauge";
+    d.innerHTML=`<div class="gl"><span>${s.name}</span><span>${s.note}</span></div>
+                 <div class="track"><div class="fill" data-w="${s.w}%"></div></div>`;
+    g.appendChild(d);
+  });
+  const c=$("#techChips");
+  DATA.tech.forEach(t=>{
+    const s=document.createElement("span"); s.className="chip"; s.textContent=t; c.appendChild(s);
+  });
+})();
+
+/* ---------- PROJECTS ---------- */
+(function(){
+  const g=$("#projGrid");
+  const stLbl={done:"COMPLETED",wip:"IN PROGRESS",pipe:"PIPELINE"};
+  DATA.projects.forEach((p,i)=>{
+    const card=document.createElement("section");
+    card.className="panel c6 pcard"+(p.pipe?" pipeCard":"");
+    card.id="prj-"+i;
+    card.innerHTML=`
+      <div class="phead"><h2>PRJ-0${i+1}</h2><span>${p.tag}</span></div>
+      <div class="pbody">
+        <div class="ptitle">${p.title}</div>
+        <div class="psum">${p.sum}</div>
+        <div class="pfoot">
+          <span class="status ${p.status}">${stLbl[p.status]}</span>
+          ${p.pipe?"":'<span class="pview">FULL NOTE →</span>'}
+        </div>
+      </div>`;
+    if(!p.pipe) card.addEventListener("click",()=>openModal("prj",i));
+    g.appendChild(card);
+  });
+})();
+
+/* ---------- BOOK ---------- */
+(function(){
+  const tb=$("#bookBody");
+  DATA.book.forEach((h,i)=>{
+    const tr=document.createElement("tr"); tr.className="row";
+    tr.innerHTML=`<td><span class="sym">${h.sym}</span></td><td>${h.name}</td>
+                  <td class="dt">${h.theme}</td><td class="up">${h.hold}</td>`;
+    tr.addEventListener("click",()=>openModal("book",i));
+    tb.appendChild(tr);
+  });
+})();
+
+/* ---------- MODAL (shared: book notes + project notes) ---------- */
+let modal={kind:"book",idx:0};
+function openModal(kind,i){
+  modal.kind=kind;
+  const arr = kind==="book" ? DATA.book : DATA.projects.filter(p=>!p.pipe);
+  modal.idx=(i+arr.length)%arr.length;
+  if(kind==="book"){
+    const h=arr[modal.idx];
+    $("#modalTitle").textContent=`POSITION NOTE — ${h.sym}`;
+    $("#modalBody").innerHTML=`
+      <div class="meta"><span>POSITION: <b>${h.name.toUpperCase()}</b></span>
+      <span>THEME: <b>${h.theme}</b></span><span>HOLDING: <b>${h.hold}</b></span></div>
+      <p>${h.note}</p>`;
+  } else {
+    const p=arr[modal.idx];
+    $("#modalTitle").textContent=`PROJECT NOTE — PRJ-0${DATA.projects.indexOf(p)+1}`;
+    $("#modalBody").innerHTML=`
+      <div class="meta"><span>CLASS: <b>${p.tag}</b></span>
+      <span>STATUS: <b>${p.status==="done"?"COMPLETED":"IN PROGRESS"}</b></span></div>
+      <p><b>${p.title}</b></p>
+      <p>${p.detail.intro}</p>
+      <ul>${p.detail.bullets.map(b=>`<li>${b}</li>`).join("")}</ul>`;
+  }
+  $("#modalIdx").textContent=`${modal.idx+1} / ${arr.length}`;
+  $("#modalBack").classList.add("open");
+}
+function closeModal(){ $("#modalBack").classList.remove("open"); }
+$("#modalClose").addEventListener("click",closeModal);
+$("#modalBack").addEventListener("click",e=>{ if(e.target.id==="modalBack") closeModal(); });
+$("#modalPrev").addEventListener("click",()=>openModal(modal.kind,modal.idx-1));
+$("#modalNext").addEventListener("click",()=>openModal(modal.kind,modal.idx+1));
+
+/* ---------- CHART ---------- */
+const canvas=$("#chart"), tip=$("#chartTip");
+let pts=[];
+function drawChart(hoverI){
+  const wrap=$("#chartWrap"), dpr=window.devicePixelRatio||1;
+  const W=wrap.clientWidth, H=wrap.clientHeight;
+  if(W===0||H===0) return;
+  canvas.width=W*dpr; canvas.height=H*dpr;
+  const ctx=canvas.getContext("2d"); ctx.scale(dpr,dpr);
+  const css=getComputedStyle(document.body);
+  const AMBER=css.getPropertyValue("--amber").trim(), BLUE="#4da3ff", DIM="#1c1c24", TXT="#71717f";
+  const rgba=a=>{ const h=AMBER.replace("#",""); const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16); return `rgba(${r},${g},${b},${a})`; };
+  const pad={l:44,r:16,t:18,b:26};
+  let min=1e9,max=-1e9;
+  for(let i=0;i<N_ALL;i++){ const v=valAt(i); if(v<min)min=v; if(v>max)max=v; }
+  min*=0.96; max*=1.04;
+  const x=i=>pad.l+(W-pad.l-pad.r)*i/(N_ALL-1);
+  const y=v=>pad.t+(H-pad.t-pad.b)*(1-(v-min)/(max-min));
+  ctx.clearRect(0,0,W,H);
+  /* grid */
+  ctx.strokeStyle=DIM; ctx.fillStyle=TXT; ctx.font="9px Consolas, monospace";
+  for(let g=0;g<=4;g++){
+    const v=min+(max-min)*g/4, yy=y(v);
+    ctx.beginPath(); ctx.moveTo(pad.l,yy); ctx.lineTo(W-pad.r,yy); ctx.stroke();
+    ctx.fillText(v.toFixed(0),8,yy+3);
+  }
+  for(let i=0;i<N_ALL;i+=6) ctx.fillText(labelOf(i),x(i)-14,H-8);
+  /* TODAY divider */
+  const tx=x(N_ACT-1);
+  ctx.setLineDash([2,5]); ctx.strokeStyle="#3a3a48";
+  ctx.beginPath(); ctx.moveTo(tx,pad.t); ctx.lineTo(tx,H-pad.b); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle=TXT; ctx.fillText("TODAY",tx-16,pad.t-6);
+  /* realised area */
+  const grad=ctx.createLinearGradient(0,pad.t,0,H-pad.b);
+  grad.addColorStop(0,rgba(.22)); grad.addColorStop(1,rgba(0));
+  ctx.beginPath(); ctx.moveTo(x(0),y(valAt(0)));
+  for(let i=1;i<N_ACT;i++) ctx.lineTo(x(i),y(valAt(i)));
+  ctx.lineTo(x(N_ACT-1),H-pad.b); ctx.lineTo(x(0),H-pad.b); ctx.closePath();
+  ctx.fillStyle=grad; ctx.fill();
+  /* realised line */
+  ctx.beginPath(); ctx.moveTo(x(0),y(valAt(0)));
+  for(let i=1;i<N_ACT;i++) ctx.lineTo(x(i),y(valAt(i)));
+  ctx.strokeStyle=AMBER; ctx.lineWidth=2; ctx.stroke();
+  /* projected dashed line */
+  ctx.beginPath(); ctx.moveTo(x(N_ACT-1),y(valAt(N_ACT-1)));
+  for(let i=N_ACT;i<N_ALL;i++) ctx.lineTo(x(i),y(valAt(i)));
+  ctx.setLineDash([5,5]); ctx.strokeStyle=BLUE; ctx.lineWidth=1.6; ctx.stroke();
+  ctx.setLineDash([]);
+  /* points cache */
+  pts=[];
+  for(let i=0;i<N_ALL;i++) pts.push({px:x(i),py:y(valAt(i)),i});
+  /* catalysts */
+  Object.keys(DATA.events).forEach(k=>{
+    const i=+k, ev=DATA.events[k];
+    const cx=x(i), cy=y(valAt(i));
+    ctx.save();
+    ctx.translate(cx,cy); ctx.rotate(Math.PI/4);
+    ctx.fillStyle = i===hoverI ? "#fff" : (ev.proj?BLUE:AMBER);
+    ctx.fillRect(-3.5,-3.5,7,7);
+    ctx.strokeStyle="#000"; ctx.lineWidth=1.2; ctx.strokeRect(-3.5,-3.5,7,7);
+    ctx.restore();
+  });
+  /* crosshair */
+  if(hoverI!=null){
+    const hx=x(hoverI), hy=y(valAt(hoverI));
+    ctx.setLineDash([3,4]); ctx.strokeStyle="#555"; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(hx,pad.t); ctx.lineTo(hx,H-pad.b); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pad.l,hy); ctx.lineTo(W-pad.r,hy); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(hx,hy,5,0,7); ctx.fillStyle="#fff"; ctx.fill();
+  }
+}
+canvas.addEventListener("mousemove",e=>{
+  if(!pts.length) return;
+  const r=canvas.getBoundingClientRect(), mx=e.clientX-r.left;
+  let best=0,bd=1e9;
+  pts.forEach(p=>{ const d=Math.abs(p.px-mx); if(d<bd){bd=d;best=p.i;} });
+  drawChart(best);
+  const ev=DATA.events[best];
+  const isProj=best>=N_ACT;
+  tip.style.display="block";
+  tip.innerHTML=`<b>${labelOf(best)}</b> · ${valAt(best).toFixed(0)}`
+    +(isProj?` <span class="proj">[PROJECTED]</span>`:"")
+    +(ev?`<br>${ev.t}`:"");
+  const tw=tip.offsetWidth;
+  let lx=pts[best].px+14; if(lx+tw>r.width-8) lx=pts[best].px-tw-14;
+  tip.style.left=Math.max(4,lx)+"px";
+  tip.style.top=Math.max(8,pts[best].py-44)+"px";
+});
+canvas.addEventListener("mouseleave",()=>{ tip.style.display="none"; drawChart(null); });
+window.addEventListener("resize",()=>drawChart(null));
+
+/* ---------- ANIMATE ON LOAD ---------- */
+function animateOnLoad(){
+  drawChart(null);
+  document.querySelectorAll(".fill[data-w]").forEach((f,k)=>{
+    setTimeout(()=>{ f.style.width=f.dataset.w; },150+k*90);
+  });
+}
+
+/* ---------- COMMANDS ---------- */
+const PANELS={
+  DES:"#p-des", OVERVIEW:"#p-des",
+  GP:"#p-chart", CHART:"#p-chart",
+  ANR:"#p-rating",
+  EXP:"#p-exp", EXPERIENCE:"#p-exp",
+  PRJ:"#projGrid", PROJECTS:"#projGrid",
+  EDU:"#p-edu", CERT:"#p-cert", CREDENTIALS:"#p-cert",
+  SKL:"#p-skl",
+  BOOK:"#p-book",
+  ORD:"#p-orders", CONTACT:"#p-orders"
+};
+function flash(sel){
+  const p=document.querySelector(sel);
+  p.scrollIntoView({behavior:"smooth",block:"center"});
+  if(p.classList.contains("panel")){
+    p.classList.add("flash"); setTimeout(()=>p.classList.remove("flash"),1600);
+  }
+}
+function runCmd(raw){
+  const c=raw.trim().toUpperCase(); if(!c) return;
+  $("#cmdmsg").textContent="";
+  const bookHit=DATA.book.findIndex(h=>h.sym===c);
+  const prjHit=/^PRJ-?0?([1-4])$/.exec(c);
+  if(PANELS[c]) flash(PANELS[c]);
+  else if(bookHit>=0) openModal("book",bookHit);
+  else if(prjHit) openModal("prj",+prjHit[1]-1);
+  else if(c==="MSG"||c==="MAIL") window.location.href="mailto:floris.withaar@gmail.com?subject=FW%20EQUITY";
+  else if(c==="CV"||c==="PDF"){ const a=document.createElement("a"); a.href="Floris-Withaar-CV.pdf"; a.download=""; a.click(); }
+  else if(c==="THEME") toggleTheme();
+  else if(c==="BOOT") location.reload();
+  else if(c==="HELP") $("#cmdmsg").innerHTML='<span style="color:var(--txt-dim)">COMMANDS: DES · GP · ANR · EXP · PRJ · EDU · CERT · SKL · BOOK · ORD · CV · MSG · THEME · BOOT — OR A TICKER (WTCH · AUTO · RUN · LIFT · INCR · VNTR) — OR PRJ1–PRJ4</span>';
+  else $("#cmdmsg").textContent=`UNKNOWN COMMAND: ${c} — TRY HELP`;
+}
+$("#cmd").addEventListener("keydown",e=>{ if(e.key==="Enter"){ runCmd(e.target.value); e.target.value=""; } });
+document.querySelectorAll(".fkey").forEach(b=>b.addEventListener("click",()=>runCmd(b.dataset.cmd)));
+window.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT") return;
+  if(e.key==="/"){ e.preventDefault(); $("#cmd").focus(); }
+  if(e.key==="Escape") closeModal();
+  if(/^[1-6]$/.test(e.key)) openModal("book",+e.key-1);
+});
+
+/* ---------- THEME ---------- */
+function toggleTheme(){
+  document.body.dataset.theme = document.body.dataset.theme==="amber" ? "green" : "amber";
+  drawChart(null);
+}
+$("#themeBtn").addEventListener("click",toggleTheme);
+</script>
+</body>
+</html>
